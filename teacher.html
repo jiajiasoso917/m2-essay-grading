@@ -285,7 +285,7 @@ function renderAi(r){
     return fb[key] ? '<h4>' + label + '</h4><p>' + esc(fb[key]) + '</p>' : '';
   };
   return '<p><strong>AI 初分：' + (r.ai_score === null || r.ai_score === undefined ? '—' : esc(r.ai_score)) + ' / 100</strong>' +
-    (fb.word_count !== undefined ? ' · AI 数的词数：' + esc(fb.word_count) + (fb.word_count_ok === false ? '（少于 1000 词）' : '') : '') + '</p>' +
+    (fb.word_count !== undefined ? ' · AI 数的词数：' + esc(fb.word_count) + (fb.word_count_ok === false ? '（少于 500 词）' : '') : '') + '</p>' +
     sec('Thesis 论点句', 'thesis') +
     sec('结构', 'structure') +
     sec('论据', 'evidence') +

@@ -28,11 +28,11 @@
     <select id="assignmentSelect"></select>
   </label>
   <div id="promptBox" class="prompt"></div>
-  <label>作文 Essay（不少于 1000 词）
+  <label>作文 Essay（不少于 500 词）
     <textarea id="essayText" rows="16" placeholder="在这里写你的作文……"></textarea>
   </label>
-  <p id="wordCount" class="count low">字数：0 / 1000 词</p>
-  <p class="muted">字数按英文单词 + 中文字符计。少于 1000 词也可以提交，但会按要求扣分。</p>
+  <p id="wordCount" class="count low">字数：0 / 500 词</p>
+  <p class="muted">字数按英文单词 + 中文字符计。少于 500 词也可以提交，但会按要求扣分。</p>
   <button id="submitBtn" onclick="submitEssay()">提交作文</button>
   <p id="submitErr" class="err hidden"></p>
 </div>
@@ -116,7 +116,7 @@ function showPrompt(){
 document.getElementById('essayText').addEventListener('input', function(){
   const n = countWords(this.value);
   const el = document.getElementById('wordCount');
-  el.textContent = '字数：' + n + ' / 1000 词';
+  el.textContent = '字数：' + n + ' / 500 词';
   el.className = 'count ' + (n >= MIN_WORDS ? 'ok' : 'low');
 });
 
@@ -129,7 +129,7 @@ async function submitEssay(){
   err.classList.add('hidden');
   if(!text){ err.textContent = '作文还是空的，先写一点再提交。'; err.classList.remove('hidden'); return; }
   const n = countWords(text);
-  if(n < MIN_WORDS && !confirm('你的作文只有 ' + n + ' 词，少于 1000 词的要求，确定现在提交吗？')) return;
+  if(n < MIN_WORDS && !confirm('你的作文只有 ' + n + ' 词，少于 500 词的要求，确定现在提交吗？')) return;
   const btn = document.getElementById('submitBtn');
   btn.disabled = true;
   btn.textContent = '提交中……';
