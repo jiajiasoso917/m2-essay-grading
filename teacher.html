@@ -56,7 +56,32 @@
 
 <div id="app" class="hidden">
   <h1>教师后台 · 作文批改</h1>
-  <p class="muted">点一行看全文和 AI 意见，再填老师批改和最后分数。作业由老师在 Supabase dashboard 的 essay_assignments 表里指定，学生只能做指定给自己班的作业。</p>
+  <p class="muted">点一行看全文和 AI 意见，再填老师批改和最后分数。</p>
+
+  <h2>新建作业</h2>
+  <p class="muted">建好后，这个班的学生打开交作文页面就能看到这篇作业。</p>
+  <label>班级
+    <input id="nClass" placeholder="比如 初中班">
+  </label>
+  <label>标题
+    <input id="nTitle" placeholder="比如 Tom Sawyer 读后感">
+  </label>
+  <label>题目要求
+    <textarea id="nPrompt" rows="3" placeholder="写清楚要学生写什么、多少词、注意什么"></textarea>
+  </label>
+  <label>截止日期
+    <input id="nDue" type="date">
+  </label>
+  <button onclick="createAssignment()">新建作业</button>
+  <p id="nMsg" class="muted"></p>
+
+  <h2>当前指定的作业</h2>
+  <table>
+    <thead><tr><th>班级</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
+    <tbody id="assignRows"></tbody>
+  </table>
+
+  <h2>学生提交的作文</h2>
   <div class="filters">
     <label>班级 <select id="fClass"><option value="">全部</option></select></label>
     <label>作业 <select id="fAssignment"><option value="">全部</option></select></label>
@@ -100,28 +125,6 @@
     <p id="dSaveMsg" class="muted"></p>
   </div>
 
-  <h2>新建作业</h2>
-  <p class="muted">建好后，这个班的学生打开交作文页面就能看到这篇作业。</p>
-  <label>班级
-    <input id="nClass" placeholder="比如 初中班">
-  </label>
-  <label>标题
-    <input id="nTitle" placeholder="比如 Tom Sawyer 读后感">
-  </label>
-  <label>题目要求
-    <textarea id="nPrompt" rows="3" placeholder="写清楚要学生写什么、多少词、注意什么"></textarea>
-  </label>
-  <label>截止日期
-    <input id="nDue" type="date">
-  </label>
-  <button onclick="createAssignment()">新建作业</button>
-  <p id="nMsg" class="muted"></p>
-
-  <h2>当前指定的作业</h2>
-  <table>
-    <thead><tr><th>班级</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
-    <tbody id="assignRows"></tbody>
-  </table>
 </div>
 
 <script src="common.js"></script>
