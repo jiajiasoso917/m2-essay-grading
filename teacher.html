@@ -63,9 +63,9 @@
   <p class="muted">点一行看全文和 AI 意见，再填老师批改和最后分数。</p>
 
   <h2>新建作业</h2>
-  <p class="muted">建好后，这个班的学生打开交作文页面就能看到这篇作业。</p>
+  <p class="muted">建好后，这个班的学生打开交作文页面就能看到这篇作业。填 L4、L5、MS、HS 会自动按对应的档次打分，不用再手动选档次。</p>
   <label>班级
-    <input id="nClass" placeholder="比如 初中班">
+    <input id="nClass" placeholder="比如 L4、L5、MS、HS">
   </label>
   <label>档次
     <select id="nLevel">
@@ -179,6 +179,13 @@ document.getElementById('pw').addEventListener('keydown', function(e){ if(e.key 
   document.getElementById(id).addEventListener('change', renderRows);
 });
 document.getElementById('fName').addEventListener('input', renderRows);
+// Class code determines the grading level: L4 = 小学中年级, L5 = 小学高年级, MS = 初中, HS = 高中.
+var CLASS_LEVEL = {'L4': '小学中年级', 'L5': '小学高年级', 'MS': '初中', 'HS': '高中'};
+function levelForClass(cls){ return CLASS_LEVEL[(cls || '').trim().toUpperCase()] || null; }
+document.getElementById('nClass').addEventListener('input', function(){
+  var lv = levelForClass(this.value);
+  if(lv) document.getElementById('nLevel').value = lv;
+});
 if(sessionStorage.getItem('m2-essay-teacher') === '1'){ showApp(); }
 
 // List rows only (no essay text, no AI feedback) so the list stays fast.
@@ -388,7 +395,7 @@ async function createAssignment(){
   const title = document.getElementById('nTitle').value.trim();
   const prompt = document.getElementById('nPrompt').value.trim();
   const due = document.getElementById('nDue').value || null;
-  const level = document.getElementById('nLevel').value;
+  const level = levelForClass(cls) || document.getElementById('nLevel').value;
   const msg = document.getElementById('nMsg');
   if(!cls || !title || !prompt){ msg.textContent = '班级、标题、题目要求都要填。'; return; }
   msg.textContent = '正在新建……';
