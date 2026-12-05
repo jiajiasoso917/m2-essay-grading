@@ -47,8 +47,8 @@ ${guidance}
   "strengths": "<in English: what the student did well>",
   "improvements": "<in English: the 2-3 most important things to fix next time, concrete>",
   "overall": "<in English: 2-3 sentence overall comment>",
-  "comment_zh": "<in Chinese: final comment addressed to the student, about 50 Chinese characters (aim for 45-55 characters), encouraging>",
-  "comment_en": "<in English: final comment addressed to the student, about 50 English words (aim for 45-55 words), encouraging>",
+  "comment_zh": "<in Chinese: final comment addressed to the student, about 50 Chinese characters (aim for 45-55). Write natural, warm, specific Chinese like a real teacher talking to the student: mention one concrete thing the student did well in THIS essay (a theme, an example, a sentence). Avoid generic praise and stock phrases such as 太棒了、继续保持、越写越棒.>",
+  "comment_en": "<in English: final comment addressed to the student, about 50 English words (aim for 45-55 words). Write natural, warm, specific English like a real teacher talking to the student: mention one concrete thing the student did well in THIS essay. Avoid generic praise and stock phrases such as 'outstanding', 'fantastic work', 'keep up the great work'.>",
   "corrections": [
     {"original": "<one exact sentence copied from the essay>", "issue": "<brief, in English: what is wrong with this sentence>", "corrected": "<the sentence rewritten correctly>"},
     ... 3-5 items, the most important errors in the essay ...
@@ -61,7 +61,8 @@ Rules:
 - All feedback fields must be in English. Quote the student's English exactly in "corrections".
 - "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
 - Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.
-- End with two separate final comments: "comment_zh" in Chinese (about 50 Chinese characters, aim for 45-55) and "comment_en" in English (about 50 English words, aim for 45-55 words). Keep them as two separate fields, not mixed together.`;
+- End with two separate final comments: "comment_zh" in Chinese (about 50 Chinese characters, aim for 45-55) and "comment_en" in English (about 50 English words, aim for 45-55 words). Keep them as two separate fields, not mixed together.
+- comment_zh and comment_en must each mention something specific from the essay, not generic praise.`;
 }
 
 function corsHeaders() {
