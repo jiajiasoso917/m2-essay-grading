@@ -5,6 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>M2 Education · 交作文 Essay Submission</title>
 <link rel="stylesheet" href="common.css">
+<style>
+.fb-card{border:1px solid #ddd;border-radius:10px;padding:14px 16px;margin:14px 0;background:#fff;line-height:1.7}
+.fb-card h3{margin:0 0 6px;color:#0A3542}
+.fb-card h4{margin:14px 0 4px;color:#0A3542}
+.fb-card p{margin:4px 0}
+.sugg{border:1px solid #c8e6c9;border-left:4px solid #2e7d32;border-radius:8px;padding:10px 12px;margin:10px 0;background:#f1f8f1}
+.sugg-del{color:#b3261e;text-decoration:line-through}
+.sugg-issue{color:#666;font-size:13px;margin:4px 0}
+.sugg-ins{color:#137333;font-weight:600}
+.btn-row{display:flex;gap:10px;flex-wrap:wrap}
+.btn-row button{flex:1}
+</style>
 </head>
 <body>
 <header class="brand">
@@ -18,7 +30,10 @@
 <div id="step1">
   <label>姓名 Name <input id="studentName" placeholder="你的姓名" autocomplete="off"></label>
   <label>班级 Class <input id="studentClass" placeholder="比如 B2S1" autocomplete="off"></label>
-  <button id="loadBtn" onclick="loadAssignments()">查看我的作文作业</button>
+  <div class="btn-row">
+    <button id="loadBtn" onclick="loadAssignments()">查看我的作文作业</button>
+    <button id="fbBtn" class="secondary" onclick="loadMyFeedback()">查看我的批改</button>
+  </div>
   <p id="step1Status" class="muted hidden"></p>
   <p id="step1Err" class="err hidden"></p>
 </div>
@@ -40,9 +55,17 @@
 <div id="done" class="hidden">
   <h2>已提交 ✓</h2>
   <p id="doneLine"></p>
-  <p class="muted">AI 正在批改，老师随后会再看。想改的话可以重新提交一篇（以最新一篇为准）。</p>
+  <p class="muted">AI 正在批改，老师随后会再看。想改的话可以重新提交一篇（以最新一篇为准）。批改好后，点“查看我的批改”就能看到评语和要改的地方。</p>
   <button class="secondary" onclick="copySubmission()">复制提交信息</button>
+  <button class="secondary" onclick="loadMyFeedback()">查看我的批改</button>
   <button class="secondary" onclick="location.reload()">再交一篇</button>
+</div>
+
+<div id="feedback" class="hidden">
+  <h2>我的批改</h2>
+  <p id="fbMeta" class="muted"></p>
+  <div id="fbList"></div>
+  <button class="secondary" onclick="backToStart()">返回</button>
 </div>
 
 <script src="common.js"></script>
@@ -179,6 +202,88 @@ function copySubmission(){
   const a = currentAssignment();
   const text = lastSubmission.student_name + ' ' + lastSubmission.class + ' 《' + (a ? a.title : '') + '》: ' + lastSubmission.word_count + ' 词，已提交。';
   navigator.clipboard.writeText(text).then(function(){ alert('已复制。'); });
+}
+
+// Student feedback view: name + class finds their own submissions and shows
+// the scores, the teacher's comment, the two final comments, and the
+// sentence-level corrections. No password — same as the rest of the student page.
+async function loadMyFeedback(){
+  const name = document.getElementById('studentName').value.trim();
+  const cls = document.getElementById('studentClass').value.trim();
+  setErr('');
+  if(!name || !cls){ setErr('请先填姓名和班级。'); return; }
+  const btn = document.getElementById('fbBtn');
+  if(btn) btn.disabled = true;
+  setStatus('正在找你的批改……');
+  try{
+    const q = SUPABASE_URL + '/rest/v1/essay_submissions?select=id,assignment_id,student_name,class,status,ai_score,ai_feedback,teacher_score,teacher_feedback,word_count,submitted_at,essay_assignments(title)&student_name=eq.' + encodeURIComponent(name) + '&class=eq.' + encodeURIComponent(cls) + '&order=submitted_at.desc&limit=50';
+    const res = await fetch(q, {headers: sbHeaders()});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = await res.json();
+    setStatus('');
+    if(btn) btn.disabled = false;
+    if(!rows.length){
+      setErr('没有找到你的提交。请确认姓名和班级写对了，要和交作文时填的一模一样。');
+      return;
+    }
+    document.getElementById('step1').classList.add('hidden');
+    document.getElementById('step2').classList.add('hidden');
+    document.getElementById('done').classList.add('hidden');
+    document.getElementById('feedback').classList.remove('hidden');
+    document.getElementById('fbMeta').textContent = name + ' ' + cls + ' · 共 ' + rows.length + ' 篇提交';
+    renderFeedback(rows);
+    window.scrollTo(0, 0);
+  }catch(e){
+    setStatus('');
+    setErr('读取批改失败：' + e.message + '。请检查网络后重试。');
+    if(btn) btn.disabled = false;
+  }
+}
+
+function backToStart(){
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('done').classList.add('hidden');
+  document.getElementById('step1').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+
+function renderFeedback(rows){
+  const list = document.getElementById('fbList');
+  list.innerHTML = '';
+  rows.forEach(function(r){
+    const card = document.createElement('div');
+    card.className = 'fb-card';
+    const a = r.essay_assignments || {};
+    const t = r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '';
+    let h = '<h3>' + esc(a.title || '作文') + '</h3>' +
+      '<p class="muted">提交时间 ' + esc(t) + ' · ' + esc(r.word_count === null || r.word_count === undefined ? '' : r.word_count) + ' 词</p>';
+    if(r.status === 'submitted'){
+      h += '<p>AI 正在批改，请过一会儿再来看。</p>';
+    } else if(r.status === 'ai_failed'){
+      h += '<p>AI 批改失败了，请告诉老师，让老师点“重新 AI 批改”。</p>';
+    } else {
+      if(r.ai_score !== null && r.ai_score !== undefined) h += '<p><strong>AI 初分：' + esc(r.ai_score) + ' / 100</strong></p>';
+      if(r.teacher_score !== null && r.teacher_score !== undefined) h += '<p><strong>老师最后分数：' + esc(r.teacher_score) + ' / 100</strong></p>';
+      if(r.teacher_feedback) h += '<h4>老师批改意见</h4><p>' + esc(r.teacher_feedback).replace(/\n/g, '<br>') + '</p>';
+      let fb = r.ai_feedback;
+      if(typeof fb === 'string'){ try{ fb = JSON.parse(fb); }catch(e){ fb = null; } }
+      if(fb){
+        if(fb.comment_zh) h += '<h4>评语（中文）</h4><p>' + esc(fb.comment_zh) + '</p>';
+        if(fb.comment_en) h += '<h4>Comment (English)</h4><p>' + esc(fb.comment_en) + '</p>';
+        if(Array.isArray(fb.corrections) && fb.corrections.length){
+          h += '<h4>需要修改的地方</h4>';
+          fb.corrections.forEach(function(c){
+            h += '<div class="sugg"><div class="sugg-del">' + esc(c.original || '') + '</div>' +
+              (c.issue ? '<div class="sugg-issue">' + esc(c.issue) + '</div>' : '') +
+              '<div class="sugg-ins">' + esc(c.corrected || '') + '</div></div>';
+          });
+        }
+      }
+      if(r.status === 'ai_reviewed') h += '<p class="muted">老师还没给最后分数，等老师批改完再来看。</p>';
+    }
+    card.innerHTML = h;
+    list.appendChild(card);
+  });
 }
 </script>
 </body>
