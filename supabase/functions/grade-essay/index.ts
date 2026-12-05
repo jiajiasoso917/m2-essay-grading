@@ -20,7 +20,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
-// 格格的作文标准：按档次打分——小学中年级、小学高年级、初中、高中；小学打分放宽，高中收紧；不少于 500 词；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后；最后给两段分开的评语，中文约 50 字、英文约 50 词。
+// 格格的作文标准：按档次打分——小学中年级、小学高年级、初中、高中；小学打分放宽，高中收紧；不少于 500 词；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后；最后给两段分开的评语，中文按格格给的 Mia 范例风格写（点出具体证据、论点），英文同样具体，字数不卡死。
 const LEVEL_GUIDANCE: Record<string, string> = {
   "小学中年级": "The student is in upper elementary school (around grades 3-4). Grade very leniently for this level: reward clear ideas, a beginning, middle and end, and mostly correct simple sentences. Do not expect complex sentences, academic vocabulary, or a formal thesis sentence — a clear main idea is enough. Simple grammar slips should cost very few points. A clear, well-organized essay with mostly correct simple sentences should score 85-95. Be encouraging in tone.",
   "小学高年级": "The student is in upper elementary school (around grades 5-6). Grade leniently for this level: expect clear paragraphs, a main idea in each paragraph, and some variety in sentence length. Simple grammar slips should cost few points. Do not demand a formal academic thesis sentence — a clear main idea stated in the student's own words is enough. A clear, organized essay with a real main idea should score 85-95.",
@@ -47,8 +47,8 @@ ${guidance}
   "strengths": "<in English: what the student did well>",
   "improvements": "<in English: the 2-3 most important things to fix next time, concrete>",
   "overall": "<in English: 2-3 sentence overall comment>",
-  "comment_zh": "<in Chinese: final comment addressed to the student, about 50-60 Chinese characters. It must say concretely what is good about THIS essay: whether the thinking is clear (思路清晰), the structure is sound (结构合理), and where the main point is (论点在哪里, e.g. what the student argued about the story). Name the specific content, not generic praise. Avoid stock phrases such as 太棒了、继续保持、越写越棒.>",
-  "comment_en": "<in English: final comment addressed to the student, about 50-60 English words. It must say concretely what is good about THIS essay: whether the thinking is clear, the structure is sound, and where the main point is. Name the specific content, not generic praise. Avoid stock phrases such as 'outstanding', 'fantastic work', 'keep up the great work'.>",
+  "comment_zh": "<in Chinese: final comment addressed to the student, written in the style of this example (style model only — write about THIS essay's content, never the example's): 'Mia同学在修改稿中用极具说服力的北极熊围栏《自然》期刊研究与专家引言重写了第四段，使全篇立场前后统一、论证无懈可击。她将加州神鹰保育、袋獾疾病等丰富课外事例与权威数据巧妙结合，客观辩证地剖析了动物园与野外栖息地的利弊，语言地道精准、结构严谨饱满，是一篇极具研究深度的高水准佳作。' Name the student's specific evidence, arguments and revisions from THIS essay (studies, expert quotes, examples, data), and say concretely what is good: clear thinking, sound structure, where the main point is. About the same length as the example. No generic praise or stock phrases.>",
+  "comment_en": "<in English: final comment addressed to the student, in the same style as the Chinese example: name the student's specific evidence, arguments and revisions from THIS essay, and say concretely what is good: clear thinking, sound structure, where the main point is. About 50-60 English words; a little longer is fine if the content needs it. No generic praise or stock phrases.>",
   "corrections": [
     {"original": "<one exact sentence copied from the essay>", "issue": "<brief, in English: what is wrong with this sentence>", "corrected": "<the sentence rewritten correctly>"},
     ... 3-5 items, the most important errors in the essay ...
@@ -61,8 +61,8 @@ Rules:
 - All feedback fields must be in English. Quote the student's English exactly in "corrections".
 - "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
 - Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.
-- End with two separate final comments: "comment_zh" in Chinese (about 50 Chinese characters, aim for 45-55) and "comment_en" in English (about 50 English words, aim for 45-55 words). Keep them as two separate fields, not mixed together.
-- comment_zh and comment_en must each say concretely what is good about the essay: clear thinking, sound structure, and where the main point is — naming the specific content, not generic praise. Aim for about 50-60 Chinese characters / English words; the length does not need to be exact.`;
+- End with two separate final comments: "comment_zh" in Chinese (about the same length as the style example) and "comment_en" in English (about 50-60 English words). Keep them as two separate fields, not mixed together.
+- comment_zh and comment_en must each say concretely what is good about the essay: clear thinking, sound structure, and where the main point is — naming the specific content, not generic praise. comment_zh follows the style example above and is about the same length as it; comment_en is about 50-60 words. The length does not need to be exact — content and specificity matter more.`;
 }
 
 function corsHeaders() {
