@@ -34,6 +34,10 @@
   .prompt-box{border:1px solid #ddd;border-radius:10px;padding:12px 14px;background:#fafaf7;line-height:1.7;margin:10px 0}
   .ai-box{border:1px solid #dbeafe;border-radius:10px;padding:12px 14px;background:#f8fbff;line-height:1.7;margin:10px 0}
   .ai-box p{margin:4px 0}
+  .sugg{border:1px solid #c8e6c9;border-left:4px solid #2e7d32;border-radius:8px;padding:10px 12px;margin:10px 0;background:#f1f8f1}
+  .sugg-del{color:#b3261e;text-decoration:line-through}
+  .sugg-issue{color:#666;font-size:13px;margin:4px 0}
+  .sugg-ins{color:#137333;font-weight:600}
   .detail{border-top:2px solid #14532D;margin-top:24px;padding-top:8px}
   header.brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #14532D;padding-bottom:8px;margin-bottom:16px}
   .brand-name{font-weight:700;font-size:20px;color:#14532D}
@@ -284,15 +288,24 @@ function renderAi(r){
   const sec = function(label, key){
     return fb[key] ? '<h4>' + label + '</h4><p>' + esc(fb[key]) + '</p>' : '';
   };
-  return '<p><strong>AI 初分：' + (r.ai_score === null || r.ai_score === undefined ? '—' : esc(r.ai_score)) + ' / 100</strong>' +
-    (fb.word_count !== undefined ? ' · AI 数的词数：' + esc(fb.word_count) + (fb.word_count_ok === false ? '（少于 500 词）' : '') : '') + '</p>' +
-    sec('Thesis 论点句', 'thesis') +
-    sec('结构', 'structure') +
-    sec('论据', 'evidence') +
-    sec('语言', 'language') +
-    sec('优点', 'strengths') +
-    sec('最需要改的', 'improvements') +
-    sec('总评', 'overall');
+  let out = '<p><strong>AI score: ' + (r.ai_score === null || r.ai_score === undefined ? '—' : esc(r.ai_score)) + ' / 100</strong>' +
+    (fb.word_count !== undefined ? ' · Words counted by AI: ' + esc(fb.word_count) + (fb.word_count_ok === false ? ' (under 500 words)' : '') : '') + '</p>';
+  if(Array.isArray(fb.corrections) && fb.corrections.length){
+    out += '<h4>Suggested edits</h4>';
+    fb.corrections.forEach(function(c){
+      out += '<div class="sugg"><div class="sugg-del">' + esc(c.original || '') + '</div>' +
+        (c.issue ? '<div class="sugg-issue">' + esc(c.issue) + '</div>' : '') +
+        '<div class="sugg-ins">' + esc(c.corrected || '') + '</div></div>';
+    });
+  }
+  out += sec('Thesis', 'thesis') +
+    sec('Structure', 'structure') +
+    sec('Evidence', 'evidence') +
+    sec('Language', 'language') +
+    sec('Strengths', 'strengths') +
+    sec('To improve', 'improvements') +
+    sec('Overall', 'overall');
+  return out;
 }
 
 async function saveTeacherReview(){

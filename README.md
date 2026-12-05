@@ -9,7 +9,7 @@
 | 文件 | 说明 |
 |---|---|
 | `index.html` | 学生页：填姓名/班级 → 只看到老师指定给自己班的作业 → 写作文（实时字数）→ 提交 |
-| `teacher.html` | 教师后台：密码 `466593`（和单词网站一样，写在 `common.js` 顶部的 `TEACHER_PASSWORD` 常量里）。按班级/作业/状态/姓名筛，点一行看全文 + AI 意见，填老师批改和最后分数保存，导出 CSV，可重新 AI 批改 |
+| `teacher.html` | 教师后台：密码 `971013`（写在 `common.js` 顶部的 `TEACHER_PASSWORD` 常量里）。按班级/作业/状态/姓名筛，点一行看全文 + AI 意见，填老师批改和最后分数保存，导出 CSV，可重新 AI 批改 |
 | `common.js` | Supabase 地址 + anon key、教师密码、字数统计、AI 函数地址 |
 | `common.css` | 样式（深绿 #14532D、深青 #0A3542，手机上好用） |
 | `sql/create_tables.sql` | 建表 SQL（两张表 + RLS + policy），在 Supabase SQL Editor 里执行 |
@@ -20,7 +20,7 @@
 
 1. 老师在 Supabase dashboard 的 Table Editor 里，在 `essay_assignments` 表加一行：班级、标题、题目要求、截止日期、是否启用。
 2. 学生打开学生页，填姓名和班级，只能看到自己班已启用的作业，选一篇，写作文，实时看到字数（要求不少于 500 词，少了会提醒，仍可提交）。
-3. 提交后写入 `essay_submissions`（状态 `submitted`），页面同时在后台触发 Edge Function；AI 批改完回填 `ai_feedback`（JSON：thesis / 结构 / 论据 / 语言 / 优点 / 最需要改的 / 总评，中文写，引用学生英文原句）+ `ai_score`（0–100），状态变 `ai_reviewed`。失败则状态变 `ai_failed`，老师可在后台点“重新 AI 批改”。
+3. 提交后写入 `essay_submissions`（状态 `submitted`），页面同时在后台触发 Edge Function；AI 批改完回填 `ai_feedback`（JSON：thesis / structure / evidence / language / strengths / improvements / overall，英文写，再加 `corrections` 数组逐句改错，每条有学生原句、问题、改后句子，后台按 Google Docs 批注样式显示）+ `ai_score`（0–100），状态变 `ai_reviewed`。失败则状态变 `ai_failed`，老师可在后台点“重新 AI 批改”。
 4. 老师在 `teacher.html` 输密码进入，点一行看全文和 AI 意见，填老师批改意见和最后分数，保存后状态变 `teacher_reviewed`。可导出 CSV（带全文和 AI 意见）。
 
 ## 上线步骤（走浏览器，由主号操作）
@@ -66,7 +66,7 @@
 - Thesis 句子语法必须严格：有语法错误的 thesis 必须指出来、必须扣分。
 - 不少于 500 词：少了要在总评里说明，分数上限 85。
 - 评结构（开头/段落/结尾、衔接）、论据（文本证据、论证是否成立）、语言（语法、拼写、词汇、句式多样性，引用 2–3 处错误并给改正）。
-- 意见用中文写，引用学生英文原句时保留英文。分数 90–100 优秀、80–89 良好、70–79 一般、60–69 偏弱、60 以下大改。
+- 意见用英文写；逐句改错放进 `corrections` 数组（原句、问题、改后句子），后台按 Google Docs 批注样式显示。分数 90–100 优秀、80–89 良好、70–79 一般、60–69 偏弱、60 以下大改。
 
 ## 安全限制（和单词网站一样，务必转告格格）
 

@@ -20,26 +20,31 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
-// 格格的作文标准：thesis 句子语法必须严格；不少于 500 词；结构、论据、语言都要评。
+// 格格的作文标准：thesis 句子语法必须严格；不少于 500 词；结构、论据、语言都要评；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后。
 const SYSTEM_PROMPT = `You are an English writing teacher grading an English essay written by a Chinese middle/high school student. Grade strictly but fairly against this rubric and return ONLY valid JSON (no markdown fences, no extra text):
 
 {
   "score": <integer 0-100>,
   "word_count": <integer, count the words in the essay>,
   "word_count_ok": <true if at least 500 words, else false>,
-  "thesis": "<in Chinese: is there a clear, arguable thesis? Is the thesis sentence grammatically STRICTLY correct? Quote it and point out any grammar problem in it. A thesis with grammar errors must lose points.>",
-  "structure": "<in Chinese: introduction, body paragraphs, conclusion; paragraphing, coherence, transitions>",
-  "evidence": "<in Chinese: use of textual evidence, examples, reasoning; does the argument hold up?>",
-  "language": "<in Chinese: grammar, spelling, vocabulary range, sentence variety; quote 2-3 example errors with corrections>",
-  "strengths": "<in Chinese: what the student did well>",
-  "improvements": "<in Chinese: the 2-3 most important things to fix next time, concrete>",
-  "overall": "<in Chinese: 2-3 sentence overall comment>"
+  "thesis": "<in English: is there a clear, arguable thesis? Is the thesis sentence grammatically STRICTLY correct? Quote it and point out any grammar problem in it. A thesis with grammar errors must lose points.>",
+  "structure": "<in English: introduction, body paragraphs, conclusion; paragraphing, coherence, transitions>",
+  "evidence": "<in English: use of textual evidence, examples, reasoning; does the argument hold up?>",
+  "language": "<in English: grammar, spelling, vocabulary range, sentence variety>",
+  "strengths": "<in English: what the student did well>",
+  "improvements": "<in English: the 2-3 most important things to fix next time, concrete>",
+  "overall": "<in English: 2-3 sentence overall comment>",
+  "corrections": [
+    {"original": "<one exact sentence copied from the essay>", "issue": "<brief, in English: what is wrong with this sentence>", "corrected": "<the sentence rewritten correctly>"},
+    ... 3-5 items, the most important errors in the essay ...
+  ]
 }
 
 Rules:
 - The essay must be at least 500 words. If it is shorter, say so in "overall" and cap the score at 85.
 - The thesis sentence must be grammatically strictly correct. Any grammar error in the thesis sentence must be pointed out and must lower the score.
-- All feedback fields must be in Chinese, except when quoting the student's English.
+- All feedback fields must be in English. Quote the student's English exactly in "corrections".
+- "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
 - Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision.`;
 
 function corsHeaders() {
