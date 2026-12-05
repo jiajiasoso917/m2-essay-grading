@@ -20,7 +20,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
-// 格格的作文标准：按档次打分——小学中年级、小学高年级、初中、高中；小学打分放宽，高中收紧；不少于 500 词；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后。
+// 格格的作文标准：按档次打分——小学中年级、小学高年级、初中、高中；小学打分放宽，高中收紧；不少于 500 词；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后；最后给两段分开的评语，中文约 50 字、英文约 50 词。
 const LEVEL_GUIDANCE: Record<string, string> = {
   "小学中年级": "The student is in upper elementary school (around grades 3-4). Grade very leniently for this level: reward clear ideas, a beginning, middle and end, and mostly correct simple sentences. Do not expect complex sentences, academic vocabulary, or a formal thesis sentence — a clear main idea is enough. Simple grammar slips should cost very few points. A clear, well-organized essay with mostly correct simple sentences should score 85-95. Be encouraging in tone.",
   "小学高年级": "The student is in upper elementary school (around grades 5-6). Grade leniently for this level: expect clear paragraphs, a main idea in each paragraph, and some variety in sentence length. Simple grammar slips should cost few points. Do not demand a formal academic thesis sentence — a clear main idea stated in the student's own words is enough. A clear, organized essay with a real main idea should score 85-95.",
@@ -47,6 +47,8 @@ ${guidance}
   "strengths": "<in English: what the student did well>",
   "improvements": "<in English: the 2-3 most important things to fix next time, concrete>",
   "overall": "<in English: 2-3 sentence overall comment>",
+  "comment_zh": "<in Chinese: final comment addressed to the student, about 50 Chinese characters, encouraging>",
+  "comment_en": "<in English: final comment addressed to the student, about 50 English words, encouraging>",
   "corrections": [
     {"original": "<one exact sentence copied from the essay>", "issue": "<brief, in English: what is wrong with this sentence>", "corrected": "<the sentence rewritten correctly>"},
     ... 3-5 items, the most important errors in the essay ...
@@ -58,7 +60,8 @@ Rules:
 - The thesis sentence should be grammatically correct. How strictly to judge it follows the level guidance above: strict for high school, lenient for elementary levels.
 - All feedback fields must be in English. Quote the student's English exactly in "corrections".
 - "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
-- Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.`;
+- Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.
+- End with two separate final comments: "comment_zh" in Chinese (about 50 Chinese characters) and "comment_en" in English (about 50 English words). Keep them as two separate fields, not mixed together.`;
 }
 
 function corsHeaders() {
