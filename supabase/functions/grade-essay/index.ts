@@ -47,8 +47,8 @@ ${guidance}
   "strengths": "<in English: what the student did well>",
   "improvements": "<in English: the 2-3 most important things to fix next time, concrete>",
   "overall": "<in English: 2-3 sentence overall comment>",
-  "comment_zh": "<in Chinese: final comment addressed to the student, about 50 Chinese characters (aim for 45-55). It must say concretely what is good about THIS essay: whether the thinking is clear (思路清晰), the structure is sound (结构合理), and where the main point is (论点在哪里, e.g. what the student argued about the story). Name the specific content, not generic praise. Avoid stock phrases such as 太棒了、继续保持、越写越棒.>",
-  "comment_en": "<in English: final comment addressed to the student, about 50 English words (aim for 45-55 words). It must say concretely what is good about THIS essay: whether the thinking is clear, the structure is sound, and where the main point is. Name the specific content, not generic praise. Avoid stock phrases such as 'outstanding', 'fantastic work', 'keep up the great work'.>",
+  "comment_zh": "<in Chinese: final comment addressed to the student. STRICT LENGTH: 45-55 Chinese characters, never more than 55. It must say concretely what is good about THIS essay: whether the thinking is clear (思路清晰), the structure is sound (结构合理), and where the main point is (论点在哪里, e.g. what the student argued about the story). Name the specific content, not generic praise. Avoid stock phrases such as 太棒了、继续保持、越写越棒.>",
+  "comment_en": "<in English: final comment addressed to the student. STRICT LENGTH: 45-55 English words, never more than 55. It must say concretely what is good about THIS essay: whether the thinking is clear, the structure is sound, and where the main point is. Name the specific content, not generic praise. Avoid stock phrases such as 'outstanding', 'fantastic work', 'keep up the great work'.>",
   "corrections": [
     {"original": "<one exact sentence copied from the essay>", "issue": "<brief, in English: what is wrong with this sentence>", "corrected": "<the sentence rewritten correctly>"},
     ... 3-5 items, the most important errors in the essay ...
@@ -62,7 +62,7 @@ Rules:
 - "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
 - Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.
 - End with two separate final comments: "comment_zh" in Chinese (about 50 Chinese characters, aim for 45-55) and "comment_en" in English (about 50 English words, aim for 45-55 words). Keep them as two separate fields, not mixed together.
-- comment_zh and comment_en must each say concretely what is good about the essay: clear thinking, sound structure, and where the main point is — naming the specific content, not generic praise.`;
+- comment_zh and comment_en must each say concretely what is good about the essay: clear thinking, sound structure, and where the main point is — naming the specific content, not generic praise. Keep comment_zh within 45-55 Chinese characters and comment_en within 45-55 English words; do not exceed these limits.`;
 }
 
 function corsHeaders() {
