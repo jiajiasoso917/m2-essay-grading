@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教师后台 · M2 作文批改</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;max-width:1000px;margin:0 auto;padding:20px;color:#111}
+  h1{font-size:22px;color:#0A3542} h2{font-size:17px;margin-top:28px;color:#0A3542} h3{font-size:15px;margin:18px 0 6px;color:#0A3542} h4{font-size:14px;margin:12px 0 4px}
+  .hidden{display:none}
+  label{display:block;margin:10px 0}
+  input,select,button,textarea{font-size:15px;padding:8px 10px}
+  button{cursor:pointer;border-radius:8px;border:1px solid #14532D;background:#14532D;color:#fff}
+  button.secondary{background:#fff;color:#14532D}
+  button:disabled{opacity:.6;cursor:default}
+  textarea{width:100%;box-sizing:border-box;line-height:1.6;border:1px solid #ccc;border-radius:8px;font-family:inherit}
+  .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:12px 0}
+  .filters label{margin:0}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+  th,td{border:1px solid #ccc;padding:6px 8px;text-align:left}
+  th{background:#eef3f0}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:#f5f8f6}
+  tr.selected{background:#eef3f0}
+  .muted{color:#666;font-size:13px}
+  .err{color:#b00020}
+  #gate{max-width:360px;margin:60px auto;text-align:center}
+  .badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+  .badge.submitted{background:#fef3c7;color:#92400e}
+  .badge.ai_reviewed{background:#dbeafe;color:#1e40af}
+  .badge.ai_failed{background:#fee2e2;color:#991b1b}
+  .badge.teacher_reviewed{background:#dcfce7;color:#14532D}
+  .essay-box{white-space:pre-wrap;border:1px solid #ddd;border-radius:10px;padding:14px 16px;background:#fff;line-height:1.7;max-height:420px;overflow:auto;font-size:15px}
+  .prompt-box{border:1px solid #ddd;border-radius:10px;padding:12px 14px;background:#fafaf7;line-height:1.7;margin:10px 0}
+  .ai-box{border:1px solid #dbeafe;border-radius:10px;padding:12px 14px;background:#f8fbff;line-height:1.7;margin:10px 0}
+  .ai-box p{margin:4px 0}
+  .detail{border-top:2px solid #14532D;margin-top:24px;padding-top:8px}
+  header.brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #14532D;padding-bottom:8px;margin-bottom:16px}
+  .brand-name{font-weight:700;font-size:20px;color:#14532D}
+  .brand-sub{font-size:14px;color:#666}
+</style>
+</head>
+<body>
+<header class="brand">
+  <div class="brand-name">M2 Education</div>
+  <div class="brand-sub">作文批改 · 教师后台</div>
+</header>
+
+<div id="gate">
+  <h1>教师后台 · 作文批改</h1>
+  <p class="muted">请输入教师密码查看学生作文和批改。</p>
+  <label>密码 <input id="pw" type="password" inputmode="numeric" autocomplete="off"></label>
+  <button onclick="unlock()">进入</button>
+  <p id="pwErr" class="err hidden">密码不对，请再试一次。</p>
+</div>
+
+<div id="app" class="hidden">
+  <h1>教师后台 · 作文批改</h1>
+  <p class="muted">点一行看全文和 AI 意见，再填老师批改和最后分数。作业由老师在 Supabase dashboard 的 essay_assignments 表里指定，学生只能做指定给自己班的作业。</p>
+  <div class="filters">
+    <label>班级 <select id="fClass"><option value="">全部</option></select></label>
+    <label>作业 <select id="fAssignment"><option value="">全部</option></select></label>
+    <label>状态 <select id="fStatus">
+      <option value="">全部</option>
+      <option value="submitted">已提交（AI 批改中）</option>
+      <option value="ai_reviewed">AI 已批改，待老师批改</option>
+      <option value="ai_failed">AI 批改失败</option>
+      <option value="teacher_reviewed">老师已批改</option>
+    </select></label>
+    <label>姓名 <input id="fName" placeholder="输入姓名筛选"></label>
+    <button onclick="loadList()">刷新</button>
+    <button onclick="exportCSV()">导出 CSV</button>
+    <button class="secondary" onclick="lock()">退出</button>
+  </div>
+  <p id="count" class="muted"></p>
+  <p id="loadErr" class="err hidden"></p>
+  <table>
+    <thead><tr><th>姓名</th><th>班级</th><th>作业</th><th>字数</th><th>AI 初分</th><th>老师分数</th><th>状态</th><th>提交时间</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <div id="detail" class="detail hidden">
+    <h2 id="dTitle"></h2>
+    <p id="dMeta" class="muted"></p>
+    <h3>题目要求</h3>
+    <div id="dPrompt" class="prompt-box"></div>
+    <h3>作文全文</h3>
+    <div id="dEssay" class="essay-box"></div>
+    <h3>AI 批改意见</h3>
+    <div id="dAi" class="ai-box"></div>
+    <h3>老师批改</h3>
+    <label>老师批改意见
+      <textarea id="dTeacherFeedback" rows="6" placeholder="写给学生的批改意见……"></textarea>
+    </label>
+    <label>老师最后分数（0–100）
+      <input id="dTeacherScore" type="number" min="0" max="100" placeholder="比如 88">
+    </label>
+    <button onclick="saveTeacherReview()">保存老师批改</button>
+    <button class="secondary" onclick="regrade()">重新 AI 批改</button>
+    <p id="dSaveMsg" class="muted"></p>
+  </div>
+
+  <h2>当前指定的作业（只读）</h2>
+  <p class="muted">essay_assignments 表：每个班当前指定的作文作业。改动请去 Supabase dashboard 的 Table Editor。</p>
+  <table>
+    <thead><tr><th>班级</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
+    <tbody id="assignRows"></tbody>
+  </table>
+</div>
+
+<script src="common.js"></script>
+<script>
+let allRows = [];
+let assignments = [];
+let currentId = null;
+let currentDetail = null;
+
+const STATUS_LABEL = {
+  submitted: '已提交（AI 批改中）',
+  ai_reviewed: 'AI 已批改，待老师批改',
+  ai_failed: 'AI 批改失败',
+  teacher_reviewed: '老师已批改'
+};
+
+function unlock(){
+  const v = document.getElementById('pw').value.trim();
+  if(v === TEACHER_PASSWORD){
+    sessionStorage.setItem('m2-essay-teacher', '1');
+    showApp();
+  } else {
+    document.getElementById('pwErr').classList.remove('hidden');
+  }
+}
+function lock(){
+  sessionStorage.removeItem('m2-essay-teacher');
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('gate').classList.remove('hidden');
+  document.getElementById('pw').value = '';
+}
+function showApp(){
+  document.getElementById('gate').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  loadList();
+  loadAssignments();
+}
+document.getElementById('pw').addEventListener('keydown', function(e){ if(e.key === 'Enter') unlock(); });
+['fClass','fAssignment','fStatus'].forEach(function(id){
+  document.getElementById(id).addEventListener('change', renderRows);
+});
+document.getElementById('fName').addEventListener('input', renderRows);
+if(sessionStorage.getItem('m2-essay-teacher') === '1'){ showApp(); }
+
+// List rows only (no essay text, no AI feedback) so the list stays fast.
+async function loadList(){
+  const err = document.getElementById('loadErr');
+  err.classList.add('hidden');
+  try{
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=id,student_name,class,assignment_id,word_count,ai_score,teacher_score,status,submitted_at,essay_assignments(title)&order=submitted_at.desc&limit=1000', {headers: sbHeaders()});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    allRows = await res.json();
+    const classes = [...new Set(allRows.map(function(r){ return r.class; }).filter(Boolean))].sort();
+    const sel = document.getElementById('fClass');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">全部</option>';
+    classes.forEach(function(c){
+      const o = document.createElement('option'); o.value = c; o.textContent = c; sel.appendChild(o);
+    });
+    sel.value = cur;
+    renderRows();
+  }catch(e){
+    err.textContent = '读取提交失败：' + e.message + '。如果是 Supabase 免费项目超过 7 天没人用被暂停了，去 dashboard 里唤醒一下再刷新。';
+    err.classList.remove('hidden');
+  }
+}
+
+function filteredRows(){
+  const c = document.getElementById('fClass').value;
+  const a = document.getElementById('fAssignment').value;
+  const s = document.getElementById('fStatus').value;
+  const n = document.getElementById('fName').value.trim();
+  return allRows.filter(function(r){
+    return (!c || r.class === c) && (!a || String(r.assignment_id) === a)
+      && (!s || r.status === s) && (!n || (r.student_name || '').indexOf(n) !== -1);
+  });
+}
+
+function renderRows(){
+  const rows = filteredRows();
+  document.getElementById('count').textContent = '共 ' + rows.length + ' 条（全部 ' + allRows.length + ' 条）。点一行看全文和批改。';
+  const tb = document.getElementById('rows');
+  tb.innerHTML = '';
+  rows.forEach(function(r){
+    const tr = document.createElement('tr');
+    if(String(r.id) === String(currentId)) tr.className = 'selected';
+    tr.onclick = function(){ openDetail(r.id); };
+    const t = r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '';
+    const title = (r.essay_assignments && r.essay_assignments.title) || '';
+    const cells = [
+      r.student_name, r.class, title,
+      (r.word_count === null || r.word_count === undefined) ? '' : r.word_count,
+      (r.ai_score === null || r.ai_score === undefined) ? '' : r.ai_score,
+      (r.teacher_score === null || r.teacher_score === undefined) ? '' : r.teacher_score,
+      '', t
+    ];
+    cells.forEach(function(v, i){
+      const td = document.createElement('td');
+      if(i === 6){
+        const b = document.createElement('span');
+        b.className = 'badge ' + (r.status || 'submitted');
+        b.textContent = STATUS_LABEL[r.status] || r.status || '';
+        td.appendChild(b);
+      } else {
+        td.textContent = (v === null || v === undefined) ? '' : v;
+      }
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+}
+
+async function openDetail(id){
+  currentId = id;
+  renderRows();
+  const box = document.getElementById('detail');
+  box.classList.remove('hidden');
+  document.getElementById('dSaveMsg').textContent = '正在读取全文……';
+  try{
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=*,essay_assignments(title,prompt)&id=eq.' + id, {headers: sbHeaders()});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = await res.json();
+    if(!rows.length) throw new Error('找不到这篇作文');
+    currentDetail = rows[0];
+    renderDetail();
+    document.getElementById('dSaveMsg').textContent = '';
+    box.scrollIntoView({behavior: 'smooth'});
+  }catch(e){
+    document.getElementById('dSaveMsg').textContent = '读取失败：' + e.message;
+  }
+}
+
+function renderDetail(){
+  const r = currentDetail;
+  if(!r) return;
+  const a = r.essay_assignments || {};
+  document.getElementById('dTitle').textContent = (r.student_name || '') + ' · ' + (a.title || '');
+  document.getElementById('dMeta').textContent =
+    '班级 ' + (r.class || '') + ' · 字数 ' + (r.word_count === null || r.word_count === undefined ? '—' : r.word_count) +
+    ' · 提交时间 ' + (r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '—');
+  document.getElementById('dPrompt').textContent = a.prompt || '';
+  document.getElementById('dEssay').textContent = r.essay_text || '';
+  document.getElementById('dAi').innerHTML = renderAi(r);
+  document.getElementById('dTeacherFeedback').value = r.teacher_feedback || '';
+  document.getElementById('dTeacherScore').value = (r.teacher_score === null || r.teacher_score === undefined) ? '' : r.teacher_score;
+}
+
+function renderAi(r){
+  if(r.status === 'ai_failed'){
+    return '<p>AI 批改失败了（可能是 API key 没配好或网络问题）。可以点下面的“重新 AI 批改”再试一次。</p>';
+  }
+  if(!r.ai_feedback){
+    return '<p>AI 还在批改，稍后刷新再看。</p>';
+  }
+  let fb = r.ai_feedback;
+  if(typeof fb === 'string'){ try{ fb = JSON.parse(fb); }catch(e){ return '<p>' + esc(fb) + '</p>'; } }
+  const sec = function(label, key){
+    return fb[key] ? '<h4>' + label + '</h4><p>' + esc(fb[key]) + '</p>' : '';
+  };
+  return '<p><strong>AI 初分：' + (r.ai_score === null || r.ai_score === undefined ? '—' : esc(r.ai_score)) + ' / 100</strong>' +
+    (fb.word_count !== undefined ? ' · AI 数的词数：' + esc(fb.word_count) + (fb.word_count_ok === false ? '（少于 1000 词）' : '') : '') + '</p>' +
+    sec('Thesis 论点句', 'thesis') +
+    sec('结构', 'structure') +
+    sec('论据', 'evidence') +
+    sec('语言', 'language') +
+    sec('优点', 'strengths') +
+    sec('最需要改的', 'improvements') +
+    sec('总评', 'overall');
+}
+
+async function saveTeacherReview(){
+  if(!currentDetail) return;
+  const feedback = document.getElementById('dTeacherFeedback').value.trim();
+  const scoreRaw = document.getElementById('dTeacherScore').value.trim();
+  const msg = document.getElementById('dSaveMsg');
+  if(scoreRaw !== '' && (isNaN(Number(scoreRaw)) || Number(scoreRaw) < 0 || Number(scoreRaw) > 100)){
+    msg.textContent = '老师分数请填 0–100 的数字。';
+    return;
+  }
+  msg.textContent = '保存中……';
+  try{
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?id=eq.' + currentDetail.id, {
+      method: 'PATCH',
+      headers: sbHeaders(),
+      body: JSON.stringify({
+        teacher_feedback: feedback || null,
+        teacher_score: scoreRaw === '' ? null : Number(scoreRaw),
+        status: 'teacher_reviewed'
+      })
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    msg.textContent = '已保存。';
+    currentDetail.teacher_feedback = feedback;
+    currentDetail.teacher_score = scoreRaw === '' ? null : Number(scoreRaw);
+    currentDetail.status = 'teacher_reviewed';
+    loadList();
+  }catch(e){
+    msg.textContent = '保存失败：' + e.message;
+  }
+}
+
+async function regrade(){
+  if(!currentDetail) return;
+  const msg = document.getElementById('dSaveMsg');
+  msg.textContent = '正在重新 AI 批改，大约需要半分钟到一分钟，稍后自动刷新……';
+  try{
+    await fetch(GRADE_FUNCTION_URL, {
+      method: 'POST',
+      headers: sbHeaders(),
+      body: JSON.stringify({ submission_id: currentDetail.id })
+    });
+  }catch(e){ /* the function may still be running; polling will tell */ }
+  let tries = 0;
+  const timer = setInterval(async function(){
+    tries++;
+    try{
+      const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=status&id=eq.' + currentDetail.id, {headers: sbHeaders()});
+      if(res.ok){
+        const rows = await res.json();
+        if(rows.length && (rows[0].status === 'ai_reviewed' || rows[0].status === 'ai_failed')){
+          clearInterval(timer);
+          msg.textContent = rows[0].status === 'ai_reviewed' ? 'AI 批改完成。' : 'AI 批改失败，请检查 API key 后再试。';
+          openDetail(currentDetail.id);
+          loadList();
+          return;
+        }
+      }
+    }catch(e){ /* keep polling */ }
+    if(tries >= 9){
+      clearInterval(timer);
+      msg.textContent = '还在批改或超时了，请手动点“刷新”再看。';
+    }
+  }, 10000);
+}
+
+async function loadAssignments(){
+  try{
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_assignments?select=*&order=class.asc,created_at.desc&limit=500', {headers: sbHeaders()});
+    if(!res.ok) return;
+    assignments = await res.json();
+    const sel = document.getElementById('fAssignment');
+    sel.innerHTML = '<option value="">全部</option>';
+    assignments.forEach(function(a){
+      const o = document.createElement('option');
+      o.value = a.id;
+      o.textContent = a.class + ' · ' + a.title + (a.is_active ? '' : '（已停用）');
+      sel.appendChild(o);
+    });
+    const tb = document.getElementById('assignRows');
+    tb.innerHTML = '';
+    if(!assignments.length){
+      tb.innerHTML = '<tr><td colspan="4" class="muted">还没有指定作业。请去 Supabase dashboard 的 Table Editor 在 essay_assignments 表里加一行（班级、标题、题目要求、截止日期、是否启用）。</td></tr>';
+      return;
+    }
+    assignments.forEach(function(a){
+      const tr = document.createElement('tr');
+      [a.class, a.title, a.due_date || '', a.is_active ? '是' : '否'].forEach(function(v){
+        const td = document.createElement('td');
+        td.textContent = (v === null || v === undefined) ? '' : v;
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  }catch(e){ /* assignments list is optional */ }
+}
+
+async function exportCSV(){
+  const rows = filteredRows();
+  const msg = document.getElementById('loadErr');
+  msg.classList.add('hidden');
+  if(!rows.length){ msg.textContent = '当前筛选下没有数据可导出。'; msg.classList.remove('hidden'); return; }
+  msg.textContent = '正在准备导出……';
+  msg.classList.remove('hidden');
+  try{
+    // Fetch full rows (with essay text and feedback) for the filtered set.
+    const ids = rows.map(function(r){ return r.id; }).join(',');
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=*,essay_assignments(title)&id=in.(' + ids + ')&order=submitted_at.desc&limit=500', {headers: sbHeaders()});
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    const full = await res.json();
+    const head = ['id','student_name','class','assignment','word_count','ai_score','teacher_score','status','submitted_at','essay_text','ai_feedback','teacher_feedback'];
+    const escCsv = function(v){
+      if(v === null || v === undefined) return '';
+      const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
+      return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const lines = [head.join(',')];
+    full.forEach(function(r){
+      const row = {
+        id: r.id, student_name: r.student_name, class: r.class,
+        assignment: (r.essay_assignments && r.essay_assignments.title) || '',
+        word_count: r.word_count, ai_score: r.ai_score, teacher_score: r.teacher_score,
+        status: r.status, submitted_at: r.submitted_at, essay_text: r.essay_text,
+        ai_feedback: r.ai_feedback, teacher_feedback: r.teacher_feedback
+      };
+      lines.push(head.map(function(h){ return escCsv(row[h]); }).join(','));
+    });
+    const blob = new Blob(["\uFEFF" + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
+    const a = document.createElement('a');
+    const d = new Date();
+    const pad = function(x){ return String(x).padStart(2, '0'); };
+    a.href = URL.createObjectURL(blob);
+    a.download = 'm2-essay-submissions-' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    msg.textContent = '';
+    msg.classList.add('hidden');
+  }catch(e){
+    msg.textContent = '导出失败：' + e.message;
+  }
+}
+</script>
+</body>
+</html>

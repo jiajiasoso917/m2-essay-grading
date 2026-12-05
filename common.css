@@ -1,0 +1,20 @@
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,"PingFang SC","Microsoft YaHei",Arial,sans-serif;max-width:760px;margin:0 auto;padding:20px;line-height:1.5;color:#111}
+h1{font-size:22px;color:#0A3542} h2{font-size:18px;color:#0A3542}
+button{padding:10px 18px;font-size:16px;cursor:pointer;border-radius:8px;border:1px solid #14532D;background:#14532D;color:#fff}
+button.secondary{background:#fff;color:#14532D}
+button:disabled{opacity:.6;cursor:default}
+input,select{padding:8px;font-size:16px;width:100%;box-sizing:border-box;margin:6px 0 12px}
+label{display:block;margin:10px 0}
+textarea{width:100%;box-sizing:border-box;padding:10px;font-size:16px;line-height:1.6;border:1px solid #ccc;border-radius:8px;font-family:inherit}
+.hidden{display:none}
+.muted{color:#666;font-size:13px}
+.err{color:#b00020}
+.count{font-weight:700}
+.count.low{color:#b91c1c}
+.count.ok{color:#14532D}
+header.brand{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid #14532D;padding-bottom:8px;margin-bottom:16px}
+.brand-name{font-weight:700;font-size:20px;color:#14532D}
+.brand-sub{font-size:14px;color:#666}
+.prompt{border:1px solid #ddd;border-radius:10px;padding:14px 16px;margin:14px 0;background:#fafaf7;line-height:1.7}
+.prompt h2{margin:0 0 8px}
+.essay-box{white-space:pre-wrap;border:1px solid #ddd;border-radius:10px;padding:14px 16px;background:#fff;line-height:1.7;max-height:420px;overflow:auto}

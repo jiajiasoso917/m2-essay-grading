@@ -1,0 +1,150 @@
+// Supabase Edge Function: grade-essay
+//
+// POST { submission_id } -> reads the essay from essay_submissions,
+// asks an OpenAI-compatible chat API to grade it against M2's rubric,
+// writes ai_feedback (JSON) + ai_score + status back to the row.
+//
+// Deploy (from the repo root, with the Supabase CLI logged in):
+//   supabase link --project-ref eevflnkhcramoqaxvooo
+//   supabase functions deploy grade-essay
+//
+// Secrets (set before the first use):
+//   supabase secrets set AI_API_KEY=...          (REQUIRED, no value yet - see README)
+//   supabase secrets set AI_API_BASE_URL=...     (optional, default https://api.openai.com/v1)
+//   supabase secrets set AI_MODEL=...            (optional, default gpt-4o-mini)
+//
+// Called from the student page right after submit (anon key in the header)
+// and from teacher.html ("重新 AI 批改"). The function runs with the
+// service_role key, so it bypasses RLS and can update the row.
+
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+
+// 格格的作文标准：thesis 句子语法必须严格；不少于 1000 词；结构、论据、语言都要评。
+const SYSTEM_PROMPT = `You are an English writing teacher grading an English essay written by a Chinese middle/high school student. Grade strictly but fairly against this rubric and return ONLY valid JSON (no markdown fences, no extra text):
+
+{
+  "score": <integer 0-100>,
+  "word_count": <integer, count the words in the essay>,
+  "word_count_ok": <true if at least 1000 words, else false>,
+  "thesis": "<in Chinese: is there a clear, arguable thesis? Is the thesis sentence grammatically STRICTLY correct? Quote it and point out any grammar problem in it. A thesis with grammar errors must lose points.>",
+  "structure": "<in Chinese: introduction, body paragraphs, conclusion; paragraphing, coherence, transitions>",
+  "evidence": "<in Chinese: use of textual evidence, examples, reasoning; does the argument hold up?>",
+  "language": "<in Chinese: grammar, spelling, vocabulary range, sentence variety; quote 2-3 example errors with corrections>",
+  "strengths": "<in Chinese: what the student did well>",
+  "improvements": "<in Chinese: the 2-3 most important things to fix next time, concrete>",
+  "overall": "<in Chinese: 2-3 sentence overall comment>"
+}
+
+Rules:
+- The essay must be at least 1000 words. If it is shorter, say so in "overall" and cap the score at 85.
+- The thesis sentence must be grammatically strictly correct. Any grammar error in the thesis sentence must be pointed out and must lower the score.
+- All feedback fields must be in Chinese, except when quoting the student's English.
+- Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision.`;
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+  };
+}
+
+function stripFences(s: string): string {
+  return s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders() });
+  }
+  const headers = { ...corsHeaders(), "Content-Type": "application/json" };
+  try {
+    const { submission_id } = await req.json();
+    if (!submission_id) {
+      return new Response(JSON.stringify({ error: "missing submission_id" }), { status: 400, headers });
+    }
+
+    const apiKey = Deno.env.get("AI_API_KEY");
+    if (!apiKey) {
+      return new Response(JSON.stringify({ error: "AI_API_KEY secret is not set" }), { status: 500, headers });
+    }
+    const baseUrl = (Deno.env.get("AI_API_BASE_URL") || "https://api.openai.com/v1").replace(/\/$/, "");
+    const model = Deno.env.get("AI_MODEL") || "gpt-4o-mini";
+
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
+
+    const { data: sub, error: fetchErr } = await supabase
+      .from("essay_submissions")
+      .select("*, essay_assignments(title, prompt)")
+      .eq("id", submission_id)
+      .single();
+    if (fetchErr || !sub) {
+      return new Response(JSON.stringify({ error: "submission not found" }), { status: 404, headers });
+    }
+
+    const assignment = (sub as any).essay_assignments;
+    const userContent = [
+      `Assignment: ${assignment?.title ?? ""}`,
+      `Prompt/requirements: ${assignment?.prompt ?? ""}`,
+      `Student: ${(sub as any).student_name} (${(sub as any).class})`,
+      `Word count (student page): ${(sub as any).word_count ?? "unknown"}`,
+      "",
+      "Essay:",
+      (sub as any).essay_text,
+    ].join("\n");
+
+    const aiRes = await fetch(`${baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.3,
+        response_format: { type: "json_object" },
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: userContent },
+        ],
+      }),
+    });
+    if (!aiRes.ok) {
+      const detail = await aiRes.text();
+      console.error("AI API error", aiRes.status, detail.slice(0, 500));
+      await supabase.from("essay_submissions").update({ status: "ai_failed" }).eq("id", submission_id);
+      return new Response(JSON.stringify({ error: "AI API error", status: aiRes.status }), { status: 502, headers });
+    }
+
+    const aiJson = await aiRes.json();
+    const raw = aiJson?.choices?.[0]?.message?.content ?? "";
+    let feedback;
+    try {
+      feedback = JSON.parse(stripFences(raw));
+    } catch {
+      console.error("AI returned non-JSON", raw.slice(0, 500));
+      await supabase.from("essay_submissions").update({ status: "ai_failed" }).eq("id", submission_id);
+      return new Response(JSON.stringify({ error: "AI returned invalid JSON" }), { status: 502, headers });
+    }
+
+    const score = typeof feedback.score === "number"
+      ? Math.max(0, Math.min(100, Math.round(feedback.score)))
+      : null;
+    const { error: updErr } = await supabase.from("essay_submissions").update({
+      ai_feedback: feedback,
+      ai_score: score,
+      word_count: typeof feedback.word_count === "number" ? feedback.word_count : (sub as any).word_count,
+      status: "ai_reviewed",
+    }).eq("id", submission_id);
+    if (updErr) throw updErr;
+
+    return new Response(JSON.stringify({ ok: true, submission_id, ai_score: score }), { headers });
+  } catch (e) {
+    console.error(e);
+    return new Response(JSON.stringify({ error: String((e as any)?.message || e) }), { status: 500, headers });
+  }
+});
