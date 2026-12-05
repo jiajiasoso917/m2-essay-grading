@@ -65,17 +65,20 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "missing submission_id" }), { status: 400, headers });
     }
 
-    const apiKey = Deno.env.get("AI_API_KEY");
-    if (!apiKey) {
-      return new Response(JSON.stringify({ error: "AI_API_KEY secret is not set" }), { status: 500, headers });
-    }
-    const baseUrl = (Deno.env.get("AI_API_BASE_URL") || "https://api.openai.com/v1").replace(/\/$/, "");
-    const model = Deno.env.get("AI_MODEL") || "gpt-4o-mini";
-
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+
+    const apiKey = Deno.env.get("AI_API_KEY");
+    if (!apiKey) {
+      // No key configured: mark the submission failed instead of leaving it
+      // stuck on "submitted" forever, so the teacher backend shows the truth.
+      await supabase.from("essay_submissions").update({ status: "ai_failed" }).eq("id", submission_id);
+      return new Response(JSON.stringify({ error: "AI_API_KEY secret is not set" }), { status: 500, headers });
+    }
+    const baseUrl = (Deno.env.get("AI_API_BASE_URL") || "https://api.openai.com/v1").replace(/\/$/, "");
+    const model = Deno.env.get("AI_MODEL") || "gpt-4o-mini";
 
     const { data: sub, error: fetchErr } = await supabase
       .from("essay_submissions")
