@@ -11,6 +11,7 @@ create table if not exists public.essay_assignments (
   title text not null,          -- 标题，如 "The Warden 读后感"
   prompt text not null,         -- 题目要求（全文展示给学生）
   due_date date,                -- 截止日期（可空）
+  level text,                   -- 档次：小学中年级 / 小学高年级 / 初中 / 高中（打分标准按档次放宽或收紧）
   is_active boolean not null default true,  -- 是否启用；停用的作业学生页看不到
   created_at timestamptz not null default now()
 );
@@ -58,3 +59,6 @@ create policy "Anyone can read essay submissions"
 drop policy if exists "Anyone can update essay submissions" on public.essay_submissions;
 create policy "Anyone can update essay submissions"
   on public.essay_submissions for update using (true) with check (true);
+
+-- 已有表加档次字段（2026-12-05）：新表已在上面建好，老表跑这一句。
+alter table public.essay_assignments add column if not exists level text;

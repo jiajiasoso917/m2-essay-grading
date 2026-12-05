@@ -11,7 +11,7 @@
 // Secrets (set before the first use):
 //   supabase secrets set AI_API_KEY=...          (REQUIRED, no value yet - see README)
 //   supabase secrets set AI_API_BASE_URL=...     (optional, default https://api.openai.com/v1)
-//   supabase secrets set AI_MODEL=...            (optional, default gpt-4o-mini)
+//   supabase secrets set AI_MODEL=...            (optional, default gemini-3.5-flash)
 //
 // Called from the student page right after submit (anon key in the header)
 // and from teacher.html ("重新 AI 批改"). The function runs with the
@@ -20,14 +20,27 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
-// 格格的作文标准：thesis 句子语法必须严格；不少于 500 词；结构、论据、语言都要评；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后。
-const SYSTEM_PROMPT = `You are an English writing teacher grading an English essay written by a Chinese middle/high school student. Grade strictly but fairly against this rubric and return ONLY valid JSON (no markdown fences, no extra text):
+// 格格的作文标准：按档次打分——小学中年级、小学高年级、初中、高中；小学打分放宽，高中收紧；不少于 500 词；意见写英文，逐句改错像 Google Docs 批注一样给原文和改后。
+const LEVEL_GUIDANCE: Record<string, string> = {
+  "小学中年级": "The student is in upper elementary school (around grades 3-4). Grade very leniently for this level: reward clear ideas, a beginning, middle and end, and mostly correct simple sentences. Do not expect complex sentences, academic vocabulary, or a formal thesis sentence — a clear main idea is enough. Simple grammar slips should cost very few points. A clear, well-organized essay with mostly correct simple sentences should score 85-95. Be encouraging in tone.",
+  "小学高年级": "The student is in upper elementary school (around grades 5-6). Grade leniently for this level: expect clear paragraphs, a main idea in each paragraph, and some variety in sentence length. Simple grammar slips should cost few points. Do not demand a formal academic thesis sentence — a clear main idea stated in the student's own words is enough. A clear, organized essay with a real main idea should score 85-95.",
+  "初中": "The student is in middle school (around grades 7-9). Grade fairly for this level: expect a clear thesis, organized paragraphs, and textual evidence. Grammar errors should cost points but not dominate the score. A solid essay with a clear thesis and evidence should score 85-95.",
+  "高中": "The student is in high school (around grades 10-12). Grade strictly for this level: expect a precise, arguable thesis sentence, a well-structured argument, strong textual evidence, and varied, accurate language. A thesis sentence with grammar errors must lose points. Reserve 90+ for genuinely excellent essays.",
+};
+
+function buildSystemPrompt(level: string): string {
+  const guidance = LEVEL_GUIDANCE[level] || LEVEL_GUIDANCE["初中"];
+  return `You are an English writing teacher grading an English essay written by a Chinese student. The student's level is: ${level}. Grade against this rubric, following the level guidance below, and return ONLY valid JSON (no markdown fences, no extra text):
+
+Level guidance:
+${guidance}
+
 
 {
   "score": <integer 0-100>,
   "word_count": <integer, count the words in the essay>,
   "word_count_ok": <true if at least 500 words, else false>,
-  "thesis": "<in English: is there a clear, arguable thesis? Is the thesis sentence grammatically STRICTLY correct? Quote it and point out any grammar problem in it. A thesis with grammar errors must lose points.>",
+  "thesis": "<in English: is there a clear main idea / thesis? Quote it and point out any grammar problem in it. Judge its grammar as strictly as the level guidance says: strict for high school, lenient for elementary levels.>",
   "structure": "<in English: introduction, body paragraphs, conclusion; paragraphing, coherence, transitions>",
   "evidence": "<in English: use of textual evidence, examples, reasoning; does the argument hold up?>",
   "language": "<in English: grammar, spelling, vocabulary range, sentence variety>",
@@ -42,10 +55,11 @@ const SYSTEM_PROMPT = `You are an English writing teacher grading an English ess
 
 Rules:
 - The essay must be at least 500 words. If it is shorter, say so in "overall" and cap the score at 85.
-- The thesis sentence must be grammatically strictly correct. Any grammar error in the thesis sentence must be pointed out and must lower the score.
+- The thesis sentence should be grammatically correct. How strictly to judge it follows the level guidance above: strict for high school, lenient for elementary levels.
 - All feedback fields must be in English. Quote the student's English exactly in "corrections".
 - "corrections" must quote the student's sentences word for word. Do not invent sentences the student did not write.
-- Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision.`;
+- Score 90-100: excellent; 80-89: good; 70-79: fair; 60-69: weak; below 60: needs major revision. Apply the bands with the level guidance in mind: the same essay quality scores higher at a lower level.`;
+}
 
 function corsHeaders() {
   return {
@@ -83,11 +97,11 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: "AI_API_KEY secret is not set" }), { status: 500, headers });
     }
     const baseUrl = (Deno.env.get("AI_API_BASE_URL") || "https://api.openai.com/v1").replace(/\/$/, "");
-    const model = Deno.env.get("AI_MODEL") || "gpt-4o-mini";
+    const model = Deno.env.get("AI_MODEL") || "gemini-3.5-flash";
 
     const { data: sub, error: fetchErr } = await supabase
       .from("essay_submissions")
-      .select("*, essay_assignments(title, prompt)")
+      .select("*, essay_assignments(title, prompt, level)")
       .eq("id", submission_id)
       .single();
     if (fetchErr || !sub) {
@@ -95,6 +109,7 @@ serve(async (req) => {
     }
 
     const assignment = (sub as any).essay_assignments;
+    const level = (assignment?.level as string) || "初中";
     const userContent = [
       `Assignment: ${assignment?.title ?? ""}`,
       `Prompt/requirements: ${assignment?.prompt ?? ""}`,
@@ -116,7 +131,7 @@ serve(async (req) => {
         temperature: 0.3,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: buildSystemPrompt(level) },
           { role: "user", content: userContent },
         ],
       }),

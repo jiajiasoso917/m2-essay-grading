@@ -67,6 +67,14 @@
   <label>班级
     <input id="nClass" placeholder="比如 初中班">
   </label>
+  <label>档次
+    <select id="nLevel">
+      <option value="小学中年级">小学中年级</option>
+      <option value="小学高年级">小学高年级</option>
+      <option value="初中" selected>初中</option>
+      <option value="高中">高中</option>
+    </select>
+  </label>
   <label>标题
     <input id="nTitle" placeholder="比如 Tom Sawyer 读后感">
   </label>
@@ -81,7 +89,7 @@
 
   <h2>当前指定的作业</h2>
   <table>
-    <thead><tr><th>班级</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
+    <thead><tr><th>班级</th><th>档次</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
     <tbody id="assignRows"></tbody>
   </table>
 
@@ -248,7 +256,7 @@ async function openDetail(id){
   box.classList.remove('hidden');
   document.getElementById('dSaveMsg').textContent = '正在读取全文……';
   try{
-    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=*,essay_assignments(title,prompt)&id=eq.' + id, {headers: sbHeaders()});
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_submissions?select=*,essay_assignments(title,prompt,level)&id=eq.' + id, {headers: sbHeaders()});
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const rows = await res.json();
     if(!rows.length) throw new Error('找不到这篇作文');
@@ -267,7 +275,7 @@ function renderDetail(){
   const a = r.essay_assignments || {};
   document.getElementById('dTitle').textContent = (r.student_name || '') + ' · ' + (a.title || '');
   document.getElementById('dMeta').textContent =
-    '班级 ' + (r.class || '') + ' · 字数 ' + (r.word_count === null || r.word_count === undefined ? '—' : r.word_count) +
+    '班级 ' + (r.class || '') + (a.level ? ' · 档次 ' + a.level : '') + ' · 字数 ' + (r.word_count === null || r.word_count === undefined ? '—' : r.word_count) +
     ' · 提交时间 ' + (r.submitted_at ? new Date(r.submitted_at).toLocaleString() : '—');
   document.getElementById('dPrompt').textContent = a.prompt || '';
   document.getElementById('dEssay').textContent = r.essay_text || '';
@@ -378,13 +386,14 @@ async function createAssignment(){
   const title = document.getElementById('nTitle').value.trim();
   const prompt = document.getElementById('nPrompt').value.trim();
   const due = document.getElementById('nDue').value || null;
+  const level = document.getElementById('nLevel').value;
   const msg = document.getElementById('nMsg');
   if(!cls || !title || !prompt){ msg.textContent = '班级、标题、题目要求都要填。'; return; }
   msg.textContent = '正在新建……';
   try{
     const headers = sbHeaders();
     headers['Prefer'] = 'return=representation';
-    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_assignments', {method: 'POST', headers: headers, body: JSON.stringify({class: cls, title: title, prompt: prompt, due_date: due, is_active: true})});
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_assignments', {method: 'POST', headers: headers, body: JSON.stringify({class: cls, title: title, prompt: prompt, due_date: due, level: level, is_active: true})});
     if(!res.ok) throw new Error('保存失败（' + res.status + '）');
     msg.textContent = '已新建，学生那边能看到了。';
     document.getElementById('nClass').value = '';
@@ -411,12 +420,12 @@ async function loadAssignments(){
     const tb = document.getElementById('assignRows');
     tb.innerHTML = '';
     if(!assignments.length){
-      tb.innerHTML = '<tr><td colspan="4" class="muted">还没有指定作业。在上面新建一个，学生就能看到了。</td></tr>';
+      tb.innerHTML = '<tr><td colspan="5" class="muted">还没有指定作业。在上面新建一个，学生就能看到了。</td></tr>';
       return;
     }
     assignments.forEach(function(a){
       const tr = document.createElement('tr');
-      [a.class, a.title, a.due_date || '', a.is_active ? '是' : '否'].forEach(function(v){
+      [a.class, a.level || '', a.title, a.due_date || '', a.is_active ? '是' : '否'].forEach(function(v){
         const td = document.createElement('td');
         td.textContent = (v === null || v === undefined) ? '' : v;
         tr.appendChild(td);
