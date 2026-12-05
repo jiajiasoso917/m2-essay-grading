@@ -100,8 +100,24 @@
     <p id="dSaveMsg" class="muted"></p>
   </div>
 
-  <h2>当前指定的作业（只读）</h2>
-  <p class="muted">essay_assignments 表：每个班当前指定的作文作业。改动请去 Supabase dashboard 的 Table Editor。</p>
+  <h2>新建作业</h2>
+  <p class="muted">建好后，这个班的学生打开交作文页面就能看到这篇作业。</p>
+  <label>班级
+    <input id="nClass" placeholder="比如 初中班">
+  </label>
+  <label>标题
+    <input id="nTitle" placeholder="比如 Tom Sawyer 读后感">
+  </label>
+  <label>题目要求
+    <textarea id="nPrompt" rows="3" placeholder="写清楚要学生写什么、多少词、注意什么"></textarea>
+  </label>
+  <label>截止日期
+    <input id="nDue" type="date">
+  </label>
+  <button onclick="createAssignment()">新建作业</button>
+  <p id="nMsg" class="muted"></p>
+
+  <h2>当前指定的作业</h2>
   <table>
     <thead><tr><th>班级</th><th>标题</th><th>截止日期</th><th>启用</th></tr></thead>
     <tbody id="assignRows"></tbody>
@@ -341,6 +357,28 @@ async function regrade(){
   }, 10000);
 }
 
+async function createAssignment(){
+  const cls = document.getElementById('nClass').value.trim();
+  const title = document.getElementById('nTitle').value.trim();
+  const prompt = document.getElementById('nPrompt').value.trim();
+  const due = document.getElementById('nDue').value || null;
+  const msg = document.getElementById('nMsg');
+  if(!cls || !title || !prompt){ msg.textContent = '班级、标题、题目要求都要填。'; return; }
+  msg.textContent = '正在新建……';
+  try{
+    const headers = sbHeaders();
+    headers['Prefer'] = 'return=representation';
+    const res = await fetch(SUPABASE_URL + '/rest/v1/essay_assignments', {method: 'POST', headers: headers, body: JSON.stringify({class: cls, title: title, prompt: prompt, due_date: due, is_active: true})});
+    if(!res.ok) throw new Error('保存失败（' + res.status + '）');
+    msg.textContent = '已新建，学生那边能看到了。';
+    document.getElementById('nClass').value = '';
+    document.getElementById('nTitle').value = '';
+    document.getElementById('nPrompt').value = '';
+    document.getElementById('nDue').value = '';
+    loadAssignments();
+  }catch(e){ msg.textContent = '新建失败：' + e.message + '。请检查网络后重试。'; }
+}
+
 async function loadAssignments(){
   try{
     const res = await fetch(SUPABASE_URL + '/rest/v1/essay_assignments?select=*&order=class.asc,created_at.desc&limit=500', {headers: sbHeaders()});
@@ -357,7 +395,7 @@ async function loadAssignments(){
     const tb = document.getElementById('assignRows');
     tb.innerHTML = '';
     if(!assignments.length){
-      tb.innerHTML = '<tr><td colspan="4" class="muted">还没有指定作业。请去 Supabase dashboard 的 Table Editor 在 essay_assignments 表里加一行（班级、标题、题目要求、截止日期、是否启用）。</td></tr>';
+      tb.innerHTML = '<tr><td colspan="4" class="muted">还没有指定作业。在上面新建一个，学生就能看到了。</td></tr>';
       return;
     }
     assignments.forEach(function(a){
